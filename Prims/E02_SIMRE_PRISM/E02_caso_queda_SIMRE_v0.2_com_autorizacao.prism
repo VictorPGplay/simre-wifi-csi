@@ -1,0 +1,153 @@
+// SIMRE - E02: fluxo funcional de atendimento a uma possivel queda
+// Versao 0.2 - revisao do modelo funcional para verificacao no PRISM 4.11.
+//
+// OBJETIVO:
+// Representar o caminho funcional de uma ocorrencia de queda, incluindo:
+// deteccao/falso negativo, comunicacao, repeticao de envio, confirmacao,
+// timeout, escalonamento e encaminhamento externo simulado.
+//
+// DISTINCAO:
+// E01 representa o escalonamento das oito tasks na CPU.
+// E02 representa o fluxo funcional de atendimento a uma possivel queda.
+// As transicoes deste E02 NAO representam o tempo de execucao da CPU.
+// Cada transicao t8_verificar_confirmacao representa 500 ms de supervisao.
+//
+// IMPORTANTE:
+// As probabilidades abaixo sao ilustrativas e NAO sao resultados medidos
+// no RuView, no Wi-Fi ou no SIMRE. Devem ser substituidas por dados
+// experimentais ou justificadas como hipoteses do estudo.
+
+dtmc
+
+const double P_DETECTA_QUEDA = 0.95;
+const double P_REDE_DISPONIVEL = 0.90;
+const double P_ENTREGA_MENSAGEM = 0.98;
+const double P_CONFIRMACAO_POR_CHECAGEM = 0.02;
+
+const int MAX_TENTATIVAS = 2;       // tentativa inicial + uma repeticao
+const int MAX_CHECAGENS_T8 = 60;    // 60 x 500 ms = 30 segundos
+
+// Cenario 2: true = existe autorizacao para encaminhamento externo simulado.
+const bool AUTORIZACAO_EXTERNA = true;
+
+module caso_queda
+
+  // Estados:
+  // 0  inicio
+  // 1  amostras geradas (t1)
+  // 2  amostras admitidas (t2)
+  // 3  janela preparada/validada (t3)
+  // 4  possivel queda detectada (t4)
+  // 5  ocorrencia priorizada como critica (t5)
+  // 6  rede indisponivel na tentativa atual (t6)
+  // 7  rede disponivel, mas mensagem nao entregue (t6)
+  // 8  rede disponivel; aguardando resultado da entrega (t6)
+  // 9  notificacao interna entregue (t6)
+  // 10 aguardando confirmacao, sob supervisao da t8
+  // 11 confirmacao recebida
+  // 12 ocorrencia escalonada (t8)
+  // 13 aguardando decisao/autorizacao humana
+  // 14 solicitacao externa simulada (t7)
+  // 15 encaminhamento externo nao autorizado
+  // 16 falha definitiva de comunicacao apos esgotar tentativas
+  // 17 queda real nao detectada (falso negativo)
+  // 18 processo encerrado
+
+  estado : [0..18] init 0;
+  tentativas : [0..MAX_TENTATIVAS] init 0;
+  checagens_t8 : [0..MAX_CHECAGENS_T8] init 0;
+
+  // t1, t2 e t3 sao deterministicas nesta versao do experimento.
+  // Falha de admissao e janela invalida ficam fora do escopo desta versao.
+  [t1_gerar_amostras] estado=0 -> (estado'=1);
+  [t2_admitir_amostras] estado=1 -> (estado'=2);
+  [t3_preparar_janela] estado=2 -> (estado'=3);
+
+  // t4: o experimento parte da hipotese de que houve uma queda real.
+  // A classificacao pode detectar o evento ou produzir falso negativo.
+  [t4_classificar] estado=3 ->
+      P_DETECTA_QUEDA : (estado'=4)
+    + (1-P_DETECTA_QUEDA) : (estado'=17);
+
+  // t5: contextualiza a classificacao e prioriza a ocorrencia como critica.
+  [t5_priorizar_queda] estado=4 -> (estado'=5);
+
+  // t6: tenta enviar a notificacao interna. Cada tentativa verifica a rede.
+  [t6_verificar_rede] estado=5 & tentativas<MAX_TENTATIVAS ->
+      P_REDE_DISPONIVEL : (estado'=8) & (tentativas'=tentativas+1)
+    + (1-P_REDE_DISPONIVEL) : (estado'=6) & (tentativas'=tentativas+1);
+
+  // Com a rede disponivel, ainda pode ocorrer falha na entrega.
+  [t6_entregar_mensagem] estado=8 ->
+      P_ENTREGA_MENSAGEM : (estado'=9)
+    + (1-P_ENTREGA_MENSAGEM) : (estado'=7);
+
+  // Falhas na primeira tentativa permitem uma repeticao.
+  [t6_repetir_apos_falha_rede] estado=6 & tentativas<MAX_TENTATIVAS -> (estado'=5);
+  [t6_repetir_apos_falha_entrega] estado=7 & tentativas<MAX_TENTATIVAS -> (estado'=5);
+
+  // Falha na ultima tentativa encerra as tentativas e libera o escalonamento.
+  [t6_esgotar_tentativas_rede] estado=6 & tentativas=MAX_TENTATIVAS -> (estado'=16);
+  [t6_esgotar_tentativas_entrega] estado=7 & tentativas=MAX_TENTATIVAS -> (estado'=16);
+
+  // t8 inicia a supervisao depois da entrega da notificacao.
+  [t8_iniciar_supervisao] estado=9 -> (estado'=10);
+
+  // Cada verificacao da t8 representa 500 ms.
+  // A cada verificacao ha uma chance ilustrativa de confirmacao.
+  [t8_verificar_confirmacao] estado=10 & checagens_t8<MAX_CHECAGENS_T8 ->
+      P_CONFIRMACAO_POR_CHECAGEM : (estado'=11)
+    + (1-P_CONFIRMACAO_POR_CHECAGEM) : (checagens_t8'=checagens_t8+1);
+
+  // Apos 60 verificacoes sem confirmacao, completam-se 30 segundos.
+  [t8_timeout_sem_confirmacao] estado=10 & checagens_t8=MAX_CHECAGENS_T8 -> (estado'=12);
+
+  // Se as duas tentativas de comunicacao falharem, t8 registra o escalonamento.
+  // Esta transicao representa a acao de escalonar, nao uma espera adicional de 500 ms.
+  [t8_escalonar_falha_comunicacao] estado=16 -> (estado'=12);
+
+  // t7 so registra o encaminhamento externo simulado quando autorizado.
+  [t7_aguardar_autorizacao_apos_confirmacao] estado=11 -> (estado'=13);
+  [t7_aguardar_autorizacao_apos_escalonamento] estado=12 -> (estado'=13);
+  [t7_autorizado] estado=13 & AUTORIZACAO_EXTERNA -> (estado'=14);
+  [t7_nao_autorizado] estado=13 & !AUTORIZACAO_EXTERNA -> (estado'=15);
+
+  // Encerramento dos caminhos.
+  [encerrar_apos_socorro_simulado] estado=14 -> (estado'=18);
+  [encerrar_sem_autorizacao] estado=15 -> (estado'=18);
+  [encerrar_queda_nao_detectada] estado=17 -> (estado'=18);
+  [absorver_estado_final] estado=18 -> (estado'=18);
+
+endmodule
+
+// Rotulos utilizados nas propriedades.
+label "queda_detectada" = estado=4;
+label "queda_nao_detectada" = estado=17;
+label "ocorrencia_priorizada" = estado=5;
+label "rede_indisponivel" = estado=6;
+label "falha_entrega" = estado=7;
+label "notificacao_entregue" = estado=9;
+label "aguardando_confirmacao" = estado=10;
+label "confirmacao_recebida" = estado=11;
+label "ocorrencia_escalonada" = estado=12;
+label "socorro_externo_simulado" = estado=14;
+label "socorro_nao_autorizado" = estado=15;
+label "falha_comunicacao_final" = estado=16;
+label "processo_encerrado" = estado=18;
+
+// Contagem de tentativas de comunicacao.
+rewards "tentativas_de_envio"
+  [t6_verificar_rede] true : 1;
+endrewards
+
+// Tempo de supervisao: cada verificacao da t8 contabiliza 500 ms.
+// A acao de escalonamento por falha de comunicacao nao recebe recompensa
+// temporal, pois o modelo nao especifica uma espera adicional nesse caminho.
+rewards "tempo_supervisao_ms"
+  [t8_verificar_confirmacao] true : 500;
+endrewards
+
+// Quantidade de verificacoes realizadas pela t8.
+rewards "checagens_t8"
+  [t8_verificar_confirmacao] true : 1;
+endrewards

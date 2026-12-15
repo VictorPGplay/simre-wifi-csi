@@ -1,0 +1,52 @@
+// SIMRE - E02: propriedades do fluxo funcional do caso de queda.
+// Executar no PRISM 4.11 com o modelo E02 correspondente.
+//
+// As probabilidades dependem dos parametros ilustrativos do arquivo .prism.
+// Os resultados nao representam acuracia real do RuView nem confiabilidade
+// medida da infraestrutura de rede.
+
+ // P1 - Probabilidade de detectar uma queda real no cenario modelado.
+P=? [ F "queda_detectada" ]
+
+// P2 - Probabilidade de falso negativo, dado que o cenario parte de uma queda real.
+P=? [ F "queda_nao_detectada" ]
+
+// P3 - Probabilidade de a notificacao interna ser entregue.
+P=? [ F "notificacao_entregue" ]
+
+// P4 - Probabilidade de falha definitiva de comunicacao apos duas tentativas.
+P=? [ F "falha_comunicacao_final" ]
+
+// P5 - Probabilidade de receber confirmacao dentro do limite de 30 segundos.
+P=? [ F "confirmacao_recebida" ]
+
+// P6 - Probabilidade de a ocorrencia ser escalonada pela t8.
+P=? [ F "ocorrencia_escalonada" ]
+
+// P7 - Probabilidade de registrar solicitacao externa simulada.
+// Com AUTORIZACAO_EXTERNA=false, o resultado esperado e 0.
+// Com AUTORIZACAO_EXTERNA=true, o resultado depende da deteccao da queda.
+P=? [ F "socorro_externo_simulado" ]
+
+// P8 - Probabilidade de encerrar sem autorizacao para encaminhamento externo.
+P=? [ F "socorro_nao_autorizado" ]
+
+// P9 - Probabilidade de alcancar o estado de encerramento.
+P=? [ F "processo_encerrado" ]
+
+// P10 - Numero esperado de tentativas de comunicacao ate o encerramento.
+R{"tentativas_de_envio"}=? [ F "processo_encerrado" ]
+
+// P11 - Tempo esperado contabilizado nas verificacoes da t8, em milissegundos.
+// E um valor acumulado esperado sobre todos os caminhos, nao o tempo total
+// de atendimento no mundo real.
+R{"tempo_supervisao_ms"}=? [ F "processo_encerrado" ]
+
+// P12 - Probabilidade de ocorrer indisponibilidade de rede em alguma tentativa.
+P=? [ F "rede_indisponivel" ]
+
+// P13 - Probabilidade de ocorrer falha de entrega em alguma tentativa.
+P=? [ F "falha_entrega" ]
+
+// P14 - Numero esperado de verificacoes realizadas pela t8 ate o encerramento.
+R{"checagens_t8"}=? [ F "processo_encerrado" ]

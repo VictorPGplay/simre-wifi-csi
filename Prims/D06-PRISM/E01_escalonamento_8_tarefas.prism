@@ -1,0 +1,146 @@
+// OQTV - D06 E01: escalonamento de 8 tarefas periodicas (DTMC)
+// Prioridade fixa preemptiva, uma CPU. Maior numero = maior prioridade (como no Cheddar).
+// Cada transicao representa 1 ms. Hiperperiodo = mmc(20,200,500,1000) = 1000 ms.
+dtmc
+
+// Parametros das tarefas: C (capacidade), T (periodo), D = T, inicio = 0
+const int C1 = 1;  const int T1 = 20;  // prioridade 8
+const int C2 = 1;  const int T2 = 20;  // prioridade 7
+const int C3 = 2;  const int T3 = 20;  // prioridade 6
+const int C4 = 40;  const int T4 = 200;  // prioridade 5
+const int C5 = 5;  const int T5 = 200;  // prioridade 4
+const int C6 = 5;  const int T6 = 200;  // prioridade 3
+const int C7 = 5;  const int T7 = 1000;  // prioridade 1
+const int C8 = 5;  const int T8 = 500;  // prioridade 2
+
+// Ordem de prioridade: t1(8) > t2(7) > t3(6) > t4(5) > t5(4) > t6(3) > t8(2) > t7(1)
+// e_i = tarefa i executa neste tick (tem trabalho e nenhuma de maior prioridade tem)
+formula e1 = r1>0;
+formula e2 = r2>0 & r1=0;
+formula e3 = r3>0 & r1=0 & r2=0;
+formula e4 = r4>0 & r1=0 & r2=0 & r3=0;
+formula e5 = r5>0 & r1=0 & r2=0 & r3=0 & r4=0;
+formula e6 = r6>0 & r1=0 & r2=0 & r3=0 & r4=0 & r5=0;
+formula e8 = r8>0 & r1=0 & r2=0 & r3=0 & r4=0 & r5=0 & r6=0;
+formula e7 = r7>0 & r1=0 & r2=0 & r3=0 & r4=0 & r5=0 & r6=0 & r8=0;
+
+formula atual = (e1 ? 1 : (e2 ? 2 : (e3 ? 3 : (e4 ? 4 : (e5 ? 5 : (e6 ? 6 : (e8 ? 8 : (e7 ? 7 : 0))))))));  // 0 = CPU ociosa
+
+// m_i = job de t_i chega ao fim do periodo (= deadline) sem terminar
+formula m1 = k1=T1-1 & (r1>1 | (r1=1 & !e1));
+formula m2 = k2=T2-1 & (r2>1 | (r2=1 & !e2));
+formula m3 = k3=T3-1 & (r3>1 | (r3=1 & !e3));
+formula m4 = k4=T4-1 & (r4>1 | (r4=1 & !e4));
+formula m5 = k5=T5-1 & (r5>1 | (r5=1 & !e5));
+formula m6 = k6=T6-1 & (r6>1 | (r6=1 & !e6));
+formula m7 = k7=T7-1 & (r7>1 | (r7=1 & !e7));
+formula m8 = k8=T8-1 & (r8>1 | (r8=1 & !e8));
+formula pend_ultimo = (ultimo=1 & r1>0) | (ultimo=2 & r2>0) | (ultimo=3 & r3>0) | (ultimo=4 & r4>0) | (ultimo=5 & r5>0) | (ultimo=6 & r6>0) | (ultimo=7 & r7>0) | (ultimo=8 & r8>0);
+
+module tarefa1
+  k1 : [0..T1-1] init 0;  // ms desde a ultima liberacao
+  r1 : [0..C1] init C1;   // trabalho restante do job atual
+  [tick] k1<T1-1 -> (k1'=k1+1) & (r1'=(e1 ? r1-1 : r1));
+  [tick] k1=T1-1 -> (k1'=0) & (r1'=C1);  // nova liberacao
+endmodule
+
+module tarefa2
+  k2 : [0..T2-1] init 0;  // ms desde a ultima liberacao
+  r2 : [0..C2] init C2;   // trabalho restante do job atual
+  [tick] k2<T2-1 -> (k2'=k2+1) & (r2'=(e2 ? r2-1 : r2));
+  [tick] k2=T2-1 -> (k2'=0) & (r2'=C2);  // nova liberacao
+endmodule
+
+module tarefa3
+  k3 : [0..T3-1] init 0;  // ms desde a ultima liberacao
+  r3 : [0..C3] init C3;   // trabalho restante do job atual
+  [tick] k3<T3-1 -> (k3'=k3+1) & (r3'=(e3 ? r3-1 : r3));
+  [tick] k3=T3-1 -> (k3'=0) & (r3'=C3);  // nova liberacao
+endmodule
+
+module tarefa4
+  k4 : [0..T4-1] init 0;  // ms desde a ultima liberacao
+  r4 : [0..C4] init C4;   // trabalho restante do job atual
+  [tick] k4<T4-1 -> (k4'=k4+1) & (r4'=(e4 ? r4-1 : r4));
+  [tick] k4=T4-1 -> (k4'=0) & (r4'=C4);  // nova liberacao
+endmodule
+
+module tarefa5
+  k5 : [0..T5-1] init 0;  // ms desde a ultima liberacao
+  r5 : [0..C5] init C5;   // trabalho restante do job atual
+  [tick] k5<T5-1 -> (k5'=k5+1) & (r5'=(e5 ? r5-1 : r5));
+  [tick] k5=T5-1 -> (k5'=0) & (r5'=C5);  // nova liberacao
+endmodule
+
+module tarefa6
+  k6 : [0..T6-1] init 0;  // ms desde a ultima liberacao
+  r6 : [0..C6] init C6;   // trabalho restante do job atual
+  [tick] k6<T6-1 -> (k6'=k6+1) & (r6'=(e6 ? r6-1 : r6));
+  [tick] k6=T6-1 -> (k6'=0) & (r6'=C6);  // nova liberacao
+endmodule
+
+module tarefa7
+  k7 : [0..T7-1] init 0;  // ms desde a ultima liberacao
+  r7 : [0..C7] init C7;   // trabalho restante do job atual
+  [tick] k7<T7-1 -> (k7'=k7+1) & (r7'=(e7 ? r7-1 : r7));
+  [tick] k7=T7-1 -> (k7'=0) & (r7'=C7);  // nova liberacao
+endmodule
+
+module tarefa8
+  k8 : [0..T8-1] init 0;  // ms desde a ultima liberacao
+  r8 : [0..C8] init C8;   // trabalho restante do job atual
+  [tick] k8<T8-1 -> (k8'=k8+1) & (r8'=(e8 ? r8-1 : r8));
+  [tick] k8=T8-1 -> (k8'=0) & (r8'=C8);  // nova liberacao
+endmodule
+
+module cpu
+  ultimo : [0..8] init 0;     // tarefa executada no tick anterior
+  falha  : bool  init false;  // algum deadline perdido
+  [tick] true -> (ultimo'=atual) & (falha'=falha | m1 | m2 | m3 | m4 | m5 | m6 | m7 | m8);
+endmodule
+
+label "deadline_perdido" = falha;
+label "ociosa" = atual=0;
+label "t1_concluida" = r1=0;
+label "t2_concluida" = r2=0;
+label "t3_concluida" = r3=0;
+label "t4_concluida" = r4=0;
+label "t5_concluida" = r5=0;
+label "t6_concluida" = r6=0;
+label "t7_concluida" = r7=0;
+label "t8_concluida" = r8=0;
+
+rewards "resp_t1"  // 1 por ms com job de t1 pendente
+  r1>0 : 1;
+endrewards
+rewards "resp_t2"  // 1 por ms com job de t2 pendente
+  r2>0 : 1;
+endrewards
+rewards "resp_t3"  // 1 por ms com job de t3 pendente
+  r3>0 : 1;
+endrewards
+rewards "resp_t4"  // 1 por ms com job de t4 pendente
+  r4>0 : 1;
+endrewards
+rewards "resp_t5"  // 1 por ms com job de t5 pendente
+  r5>0 : 1;
+endrewards
+rewards "resp_t6"  // 1 por ms com job de t6 pendente
+  r6>0 : 1;
+endrewards
+rewards "resp_t7"  // 1 por ms com job de t7 pendente
+  r7>0 : 1;
+endrewards
+rewards "resp_t8"  // 1 por ms com job de t8 pendente
+  r8>0 : 1;
+endrewards
+
+rewards "cpu_ocupada"
+  atual>0 : 1;
+endrewards
+rewards "trocas"     // troca de tarefa em execucao
+  [tick] atual>0 & atual!=ultimo : 1;
+endrewards
+rewards "preempcoes" // tarefa anterior ainda pendente perde a CPU
+  [tick] ultimo>0 & atual>0 & atual!=ultimo & pend_ultimo : 1;
+endrewards

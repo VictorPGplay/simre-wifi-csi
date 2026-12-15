@@ -1,0 +1,26 @@
+// OQTV - D06 E01 - propriedades para E01_escalonamento_8_tarefas.prism
+// Cada passo da DTMC representa 1 ms; liberacao sincrona em 0 = instante critico.
+
+// 1. Escalonabilidade: nenhum deadline e perdido (em todo o comportamento).
+P=? [ G !"deadline_perdido" ]
+
+// 2. Tempo de resposta do primeiro job (pior caso) de cada tarefa, em ms.
+R{"resp_t1"}=? [ C<=T1 ]
+R{"resp_t2"}=? [ C<=T2 ]
+R{"resp_t3"}=? [ C<=T3 ]
+R{"resp_t4"}=? [ C<=T4 ]
+R{"resp_t5"}=? [ C<=T5 ]
+R{"resp_t6"}=? [ C<=T6 ]
+R{"resp_t7"}=? [ C<=T7 ]
+R{"resp_t8"}=? [ C<=T8 ]
+
+// 3. Tempo de resposta de t7 (menor prioridade): concluido em ate 76 ms, mas nao em 75.
+P=? [ F<=76 "t7_concluida" ]
+P=? [ F<=75 "t7_concluida" ]
+
+// 4. Tempo de CPU ocupada no hiperperiodo (1000 ms), em ms.
+R{"cpu_ocupada"}=? [ C<=1000 ]
+
+// 5. Trocas de contexto e preempcoes no hiperperiodo.
+R{"trocas"}=? [ C<=1000 ]
+R{"preempcoes"}=? [ C<=1000 ]

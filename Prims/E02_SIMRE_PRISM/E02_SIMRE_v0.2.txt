@@ -1,0 +1,114 @@
+SIMRE - EXPERIMENTO E02: CASO FUNCIONAL DE QUEDA
+Versao 0.2 - pacote para execucao e verificacao no PRISM 4.11
+
+1. FINALIDADE
+Este experimento representa um caminho funcional do SIMRE quando ocorre uma queda real:
+geracao/admissao/preparacao das amostras, classificacao, priorizacao, notificacao interna,
+falhas de comunicacao, repeticao de envio, confirmacao, timeout, escalonamento e eventual
+encaminhamento externo simulado.
+
+2. RELACAO COM O OUTRO MODELO
+E01 - escalonamento das oito tasks:
+  Representa a disputa pela CPU, liberacao periodica, execucao, preempcao e deadlines.
+
+E02 - caso funcional de queda:
+  Representa o comportamento do servico de atendimento a uma ocorrencia.
+  As transicoes do E02 sao etapas do fluxo funcional, nao tempos de execucao da CPU.
+  Apenas as verificacoes da t8 contabilizam 500 ms cada.
+
+Os dois modelos sao complementares e nao devem ser apresentados como se fossem a mesma simulacao.
+
+3. HIPOTESES DO E02
+P_DETECTA_QUEDA = 0.95
+  Probabilidade ilustrativa de detectar uma queda real. Nao e acuracia medida.
+
+P_REDE_DISPONIVEL = 0.90
+  Probabilidade ilustrativa de disponibilidade da rede em cada tentativa.
+
+P_ENTREGA_MENSAGEM = 0.98
+  Probabilidade ilustrativa de entrega, condicionada a rede disponivel.
+
+P_CONFIRMACAO_POR_CHECAGEM = 0.02
+  Probabilidade ilustrativa de confirmacao em cada verificacao da t8.
+
+MAX_TENTATIVAS = 2
+  Uma tentativa inicial e uma repeticao.
+
+MAX_CHECAGENS_T8 = 60
+  Cada verificacao contabiliza 500 ms; 60 verificacoes correspondem a 30 segundos.
+
+AUTORIZACAO_EXTERNA
+  O pacote inclui dois arquivos: sem autorizacao e com autorizacao.
+  A solicitacao externa e sempre simulada; nao realiza chamada real ao SAMU.
+
+4. EXCECOES REPRESENTADAS
+- Falso negativo: existe uma queda real, mas o classificador nao a detecta.
+- Rede indisponivel durante uma tentativa.
+- Rede disponivel, mas falha na entrega da mensagem.
+- Repeticao da comunicacao, limitada a duas tentativas totais.
+- Falha definitiva de comunicacao depois das tentativas.
+- Ausencia de confirmacao dentro de 30 segundos.
+- Encaminhamento externo negado quando nao existe autorizacao.
+
+5. LIMITES EXPLICITOS
+- O cenario parte de uma queda real; nao modela falso positivo em ambiente sem queda.
+- t1, t2 e t3 sao deterministicas nesta versao. Fila cheia, amostra invalida e janela invalida
+  ainda nao foram modeladas.
+- A t5 prioriza uma unica ocorrencia; concorrencia entre varias ocorrencias fica para evolucao.
+- O canal alternativo concreto do plano B ainda precisa ser definido pelo projeto.
+- Os valores probabilisticos sao ilustrativos e devem ser substituidos por dados experimentais
+  ou justificados como hipoteses.
+- O modelo nao valida desempenho clinico nem garante atendimento real.
+
+6. COMO EXECUTAR
+1. Abrir no PRISM 4.11 o arquivo E02_caso_queda_SIMRE_v0.2_sem_autorizacao.prism.
+2. Clicar em Model > Build Model.
+3. Abrir a lista de propriedades E02_caso_queda_SIMRE_v0.2.props.
+4. Executar todas as propriedades e salvar o Log.
+5. Repetir com E02_caso_queda_SIMRE_v0.2_com_autorizacao.prism.
+6. Comparar principalmente P7 e P8 entre os dois cenarios.
+
+7. VALORES DE REFERENCIA PARA CONFERENCIA
+Os valores abaixo sao calculados analiticamente a partir das probabilidades e hipoteses acima.
+Eles NAO sao resultados de uma execucao do PRISM. Use-os apenas para conferir se a verificacao
+do PRISM apresenta resultados coerentes.
+
+P1  deteccao da queda:                         0.9500000
+P2  falso negativo:                             0.0500000
+P3  notificacao entregue:                       0.9367722
+P4  falha definitiva de comunicacao:            0.0132278
+P5  confirmacao recebida:                       0.6580327
+P6  ocorrencia escalonada:                      0.2919673
+P7  socorro externo simulado:
+      sem autorizacao:                          0.0000000
+      com autorizacao:                          0.9500000
+P8  encerramento sem autorizacao:
+      sem autorizacao:                          0.9500000
+      com autorizacao:                          0.0000000
+P9  processo encerrado:                          1.0000000
+P10 numero esperado de tentativas:              1.0621000
+P11 tempo esperado de supervisao (ms):          16450.8172
+P12 rede indisponivel em alguma tentativa:      0.1062100
+P13 falha de entrega em alguma tentativa:       0.0191178
+P14 numero esperado de verificacoes t8:         32.9016344
+
+OBSERVACAO SOBRE P5:
+P_CONFIRMACAO_POR_CHECAGEM=0.02 significa 2% em cada verificacao de 500 ms.
+Em 60 verificacoes, a chance condicional de pelo menos uma confirmacao e
+1 - (1 - 0.02)^60 = 0.7024469. P5 e menor porque tambem considera os caminhos
+em que a queda nao e detectada ou a notificacao nao chega a ser entregue.
+
+8. CORRECAO EM RELACAO A VERSAO 0.1
+Na versao 0.1, a recompensa tempo_de_supervisao_ms atribuía 500 ms tambem a acao
+t8_escalonar_falha_comunicacao. Essa acao representa o registro imediato do escalonamento
+depois da falha definitiva, e nao uma espera adicional de 500 ms. Na versao 0.2, a recompensa
+temporal e contabilizada somente nas transicoes de verificacao de confirmacao da t8.
+
+9. EVIDENCIAS A GUARDAR
+- Tela do modelo aberto e tipo DTMC.
+- Resultado de Build Model (estados, estados iniciais, transicoes e warnings).
+- Lista de propriedades carregada.
+- Resultado individual de P1 a P14 nos dois cenarios.
+- Log completo das verificacoes.
+- Um caminho de simulacao ilustrando o fluxo; ele e evidencia visual complementar,
+  nao substitui a verificacao formal das propriedades.
